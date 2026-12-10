@@ -1,0 +1,34 @@
+name: Invités Quotidien
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # toutes les 15 min (GitHub peut décaler de quelques minutes)
+  workflow_dispatch:          # bouton "Run workflow" pour lancer à la main
+
+permissions:
+  contents: write             # pour sauvegarder etat_invites.json dans le dépôt
+
+concurrency: invites-quotidien
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Chercher les invités annoncés
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC || 'quotidien-kiran-1b24d1d0' }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: python3 surveille_quotidien.py
+
+      - name: Sauvegarder l'état
+        run: |
+          git config user.name "quotidien-bot"
+          git config user.email "quotidien-bot@users.noreply.github.com"
+          git add etat_invites.json
+          git diff --cached --quiet || (git commit -m "MAJ invités annoncés" && git push)
